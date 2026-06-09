@@ -1,0 +1,149 @@
+CREATE WAREHOUSE project1_wh
+WITH WAREHOUSE_SIZE ='XSMALL'
+AUTO_SUSPEND = 300
+AUTO_RESUME = True;
+
+USE WAREHOUSE project1_wh;
+
+CREATE DATABASE project_db;
+
+USE DATABASE project_db;
+
+CREATE SCHEMA raw;
+
+USE SCHEMA raw;
+
+
+CREATE OR REPLACE TABLE INTERNAL_ORDERS (
+     OrderID INT,
+     CustomerID INT,
+     ItemName STRING,
+     Quantity INT,
+     Price float,
+     Date date,
+     Status string
+);
+
+
+
+CREATE OR REPLACE FILE FORMAT csv_format
+TYPE = CSV
+FIELD_DELIMITER = ','
+SKIP_HEADER = 1;
+
+SHOW STAGES;
+
+CREATE OR REPLACE STORAGE INTEGRATION s3_int
+TYPE = EXTERNAL_STAGE
+STORAGE_PROVIDER = S3
+ENABLED = TRUE
+STORAGE_AWS_ROLE_ARN = 'arn:aws:iam::590184101535:role/gold_layer'
+STORAGE_ALLOWED_LOCATIONS = ('s3://final-project-00/gold_layer/');
+
+
+DESC INTEGRATION s3_int;
+
+
+CREATE OR REPLACE STAGE S3_STAGE
+FILE_FORMAT = csv_format
+Storage_integration=s3_int
+URL='s3://final-project-00/gold_layer/';
+
+LIST @S3_STAGE;
+
+COPY INTO INTERNAL_ORDERS
+FROM @S3_STAGE
+FILE_FORMAT = csv_format;
+
+
+SELECT * FROM INTERNAL_ORDERS;
+
+
+CREATE OR REPLACE TABLE DIM_EXCHANGE_RATES (
+    currency STRING,
+    rate FLOAT
+);
+
+COPY INTO DIM_EXCHANGE_RATES
+FROM @S3_STAGE
+FILE_FORMAT = (
+    TYPE = 'CSV'
+    SKIP_HEADER = 1
+)
+PATTERN = '.*rates.*';
+
+SELECT * FROM DIM_EXCHANGE_RATES;
+
+
+SELECT *
+FROM FACT_ORDERS
+LIMIT 10;
+
+
+SELECT * FROM best_selling_item_monthly;
+
+
+SELECT * FROM fact_orders
+WHERE ORDERID IS NULL;
+
+
+SELECT * FROM fact_orders
+WHERE ITEMNAME IS NULL;
+
+SELECT ORDERID,COUNT(*)
+FROM fact_orders
+GROUP BY ORDERID
+HAVING COUNT(*) > 1;
+
+
+CREATE OR REPLACE TABLE PRODUCTS (
+id int,
+title string,
+price float,
+category string,
+rating float
+);
+
+
+COPY INTO PRODUCTS
+FROM @S3_STAGE
+FILE_FORMAT = (
+    TYPE = 'CSV'
+    SKIP_HEADER = 1
+    FIELD_DELIMITER = ','
+)
+PATTERN = '.*products_2026-05-12.*';
+
+SELECT * FROM PRODUCTS;
+
+
+COPY INTO @S3_STAGE/best_selling_item_monthly/
+FROM (
+    SELECT * 
+    FROM best_selling_item_monthly
+)
+FILE_FORMAT = (
+    TYPE = CSV
+    FIELD_OPTIONALLY_ENCLOSED_BY = '"'
+)
+HEADER = TRUE
+OVERWRITE = TRUE
+SINGLE = TRUE;
+
+
+COPY INTO @S3_STAGE/fact_orders/
+FROM (
+    SELECT *
+    FROM fact_orders
+)
+FILE_FORMAT = (
+    TYPE = CSV
+    FIELD_OPTIONALLY_ENCLOSED_BY = '"'
+)
+HEADER = TRUE
+OVERWRITE = TRUE
+SINGLE = TRUE;
+
+SELECT * FROM best_selling_item_monthly;
+
+SELECT * FROM testing;

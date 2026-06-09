@@ -1,6 +1,5 @@
 import requests
-import json
-import csv
+import pandas as pd
 from datetime import date
 import os
 from dotenv import load_dotenv
@@ -34,21 +33,17 @@ def get_exchange_rates():
         print("Exchange API Error:", e)
         return None
 
+
 def save_csv(data):
+
     today = date.today()
     filename = f"exchange_rates_{today}.csv"
     file_path = os.path.join(LOCAL_PATH, filename)
-
     os.makedirs(LOCAL_PATH, exist_ok=True)
 
     rates = data["rates"]
-
-    with open(file_path, "w", newline="") as f:
-        writer = csv.writer(f)
-        writer.writerow(["currency", "rate"])
-
-        for k, v in rates.items():
-            writer.writerow([k, v])
+    df = pd.DataFrame(list(rates.items()), columns=["currency", "rate"])
+    df.to_csv(file_path, index=False, encoding="utf-8")
 
     print("CSV Saved:", file_path)
     return file_path
@@ -57,11 +52,11 @@ def save_csv(data):
 def upload_to_s3(file_path, folder):
 
     try:
-        today = date.today()
         filename = os.path.basename(file_path)
         s3_key = f"{folder}/{filename}"
 
         s3.upload_file(file_path, S3_BUCKET, s3_key)
+
         print("Uploaded to S3:", s3_key)
 
     except Exception as e:

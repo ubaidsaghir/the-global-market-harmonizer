@@ -12,10 +12,10 @@ AWS_KEY = os.getenv("AWS_ACCESS_KEY_ID")
 AWS_SECRET = os.getenv("AWS_SECRET_ACCESS_KEY")
 REGION = os.getenv("AWS_REGION")
 
-S3_BUCKET = "final-project-bucket121"
+S3_BUCKET = "final-project-00"
 
-EXCHANGE_FILE = "/opt/airflow/data/exchange_rates_2026-05-12.csv"
-PRODUCT_FILE = "/opt/airflow/data/products_2026-05-12.csv"
+EXCHANGE_FILE = "/opt/airflow/data/exchange_rates_2026-05-21.csv"
+PRODUCT_FILE = "/opt/airflow/data/products_2026-05-21.csv"
 
 s3 = boto3.client(
     "s3",
@@ -29,7 +29,7 @@ def upload_exchange_file():
     s3.upload_file(
         EXCHANGE_FILE,
         S3_BUCKET,
-        "exchange_rates/exchange_rates_2026-05-12.csv"
+        "exchange_rates/exchange_rates_2026-05-21.csv"
     )
 
     print("Exchange file uploaded to S3")
@@ -39,14 +39,14 @@ def upload_product_file():
     s3.upload_file(
         PRODUCT_FILE,
         S3_BUCKET,
-        "products/products_2026-05-12.csv"
+        "products/products_2026-05-21.csv"
     )
 
     print("Product file uploaded to S3")
 
 with DAG(
     dag_id="Global_Market_Ingestion",
-    start_date=datetime(2026, 5, 12),
+    start_date=datetime(2026, 5, 21),
     schedule="@daily",
     catchup=False
 ) as dag:

@@ -1,6 +1,5 @@
 import requests
-import json
-import csv
+import pandas as pd
 from datetime import date
 import os
 from dotenv import load_dotenv
@@ -36,25 +35,20 @@ def get_products():
 
 
 def save_csv(data):
+
     today = date.today()
     filename = f"products_{today}.csv"
     file_path = os.path.join(LOCAL_PATH, filename)
 
     os.makedirs(LOCAL_PATH, exist_ok=True)
 
-    with open(file_path, "w", newline="", encoding="utf-8") as f:
-        writer = csv.writer(f)
+    df = pd.DataFrame(data)
 
-        writer.writerow(["id", "title", "price", "category", "rating"])
-
-        for item in data:
-            writer.writerow([
-                item.get("id"),
-                item.get("title"),
-                item.get("price"),
-                item.get("category"),
-                item.get("rating", {}).get("rate") if isinstance(item.get("rating"), dict) else None
-            ])
+    df["rating"] = df["rating"].apply(
+        lambda x: x["rate"] if isinstance(x, dict) else None
+    )
+    df = df[["id", "title", "price", "category", "rating"]]
+    df.to_csv(file_path, index=False, encoding="utf-8")
 
     print("CSV Saved:", file_path)
     return file_path
@@ -67,6 +61,7 @@ def upload_to_s3(file_path, folder):
         s3_key = f"{folder}/{filename}"
 
         s3.upload_file(file_path, S3_BUCKET, s3_key)
+
         print("Uploaded to S3:", s3_key)
 
     except Exception as e:
